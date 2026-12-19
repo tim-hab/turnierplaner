@@ -34,4 +34,15 @@ describe('DialogService', () => {
       data: { message: 'Message', acceptText: 'Accept' },
     });
   });
+
+  it('opens the message dialog with a details list', () => {
+    const dialog = TestBed.inject(MatDialog);
+    const details = ['First feature', 'Second feature'];
+
+    service.openMessageDialog('Message', undefined, details);
+
+    expect(dialog.open).toHaveBeenCalledWith(expect.anything(), {
+      data: { message: 'Message', acceptText: undefined, details },
+    });
+  });
 });

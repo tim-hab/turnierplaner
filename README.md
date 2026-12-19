@@ -77,6 +77,9 @@ Single-File-Ausgabe wird als `dist-single/index.html` erstellt.
 In der Electron-App verwenden JSON-Import und -Export weiterhin die nativen
 Dateidialoge. Beim Öffnen der Single-HTML-Datei in einem Browser werden dieselben
 Funktionen über einen Datei-Auswahldialog und einen Download-Link bereitgestellt.
+Beim Start der Single-File-Version weist ein Dialog auf die fehlenden Funktionen
+hin: mehrere Turniere verwalten, native Menüs und Tastenkürzel, Updateprüfung,
+Fensterlayout speichern sowie eine Schließwarnung bei ungespeicherten Änderungen.
 
 Windows-Installer erzeugen:
 

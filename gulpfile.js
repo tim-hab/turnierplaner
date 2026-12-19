@@ -25,6 +25,7 @@ gulp.task('default', async () => {
   const script = bundle.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 
   let html = fs.readFileSync(path.join(browserDir, 'index.html'), 'utf8');
+  html = html.replace(/<html\b/i, '<html data-single-file="true"');
   html = html.replace(/<link rel="modulepreload" href="[^"]+"><\/?link>/gi, '');
   html = html.replace(/<link rel="modulepreload" href="[^"]+">/gi, '');
   html = html.replace(/<script type="module"[^>]*>[\s\S]*?<\/script>/gi, '');

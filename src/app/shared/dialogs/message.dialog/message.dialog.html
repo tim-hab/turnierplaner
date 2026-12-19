@@ -1,5 +1,12 @@
 <mat-dialog-content>
-  {{ data.message }}
+  <p>{{ data.message }}</p>
+  @if (data.details?.length) {
+    <ul>
+      @for (detail of data.details; track detail) {
+        <li>{{ detail }}</li>
+      }
+    </ul>
+  }
 </mat-dialog-content>
 <mat-dialog-actions>
   @if (data.acceptText) {
