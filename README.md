@@ -103,11 +103,18 @@ die Datenbank im Benutzerverzeichnis, JSON-Import/-Export ohne Netzwerk und
 der Erhalt bestehender Turniere nach dem Upgrade zu prüfen.
 
 Die Electron-App stellt ein natives Datei- und Hilfe-Menü mit Neu, Import,
-Export, Beenden, Updateprüfung und einem Über-Dialog bereit. Fenstergröße und
--position werden pro Benutzer gespeichert. Beim Beenden erkennt die App
+Export, Beenden, Updateprüfung und einem Über-Dialog bereit. Beim Start prüft
+die Windows-Desktop-App im Hintergrund auf Updates. Bei einer neuen Version
+fragt sie vor dem Download nach; nach Zustimmung wird das Programm nach dem
+Download zur Installation neu gestartet. Die manuelle Updateprüfung ist
+weiterhin über das Hilfe-Menü verfügbar. Fenstergröße und -position werden pro
+Benutzer gespeichert. Beim Beenden erkennt die App
 ungespeicherte Änderungen und bietet Speichern, Verwerfen oder Abbrechen an.
 Entwicklerwerkzeuge sind ausschließlich im Entwicklungsmodus verfügbar;
 externe Links werden kontrolliert im Standardbrowser geöffnet.
+
+Bereits installierte Versionen ohne Updater müssen einmalig manuell auf eine
+Version mit dieser Funktion aktualisiert werden.
 
 Im Release-Workflow wird ein Push eines Tags im Format `v1.2.3` verarbeitet. Die
 Tag-Version muss mit der Version in `package.json` und `package-lock.json`
@@ -167,7 +174,9 @@ Prerelease-Suffix wie `v1.2.3-beta.1` werden automatisch als GitHub-Prerelease
 markiert. Der Workflow verwendet Electron Builder für die Windows-NSIS-Ausgabe
 und hängt den Installer, die Single-File-Version
 (`Turnierplaner.v<version>.sf.html`) und die `LICENSE` als Assets an dieses
-Release an. Bei Prereleases wird die Projektverwaltung übersprungen;
+Release an. Zusätzlich veröffentlicht er die Update-Metadaten und
+Download-Prüfsummen für den Electron Updater. Bei Prereleases wird die
+Projektverwaltung übersprungen;
 Issues und Pull Requests bleiben dort unverändert. Erst ein reguläres Release
 verschiebt erledigte Items nach `Released`.
 

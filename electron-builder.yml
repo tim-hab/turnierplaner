@@ -1,6 +1,11 @@
 appId: de.timhab.turnierplaner
 productName: Turnierplaner
 
+publish:
+  provider: github
+  owner: tim-hab
+  repo: turnierplaner
+
 directories:
   output: release
 

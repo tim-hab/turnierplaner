@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell, WebContents } from 'electron';
+import { autoUpdater, type UpdateInfo } from 'electron-updater';
 import { readFile, writeFile } from 'node:fs/promises';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,6 +25,8 @@ let databaseInitializationError: unknown;
 let mainWindow: BrowserWindow | undefined;
 let hasUnsavedChanges = false;
 let isQuitting = false;
+let isCheckingForUpdates = false;
+let isOfferingUpdate = false;
 
 interface OpenJsonResult {
   canceled: boolean;
@@ -107,6 +110,99 @@ const sendMenuAction = (action: string): void => {
   mainWindow?.webContents.send(MENU_ACTION_CHANNEL, action);
 };
 
+const checkForUpdates = async (manual = false): Promise<void> => {
+  if (developmentUrl || process.platform !== 'win32') {
+    if (manual) {
+      openExternalUrl(UPDATE_CHECK_URL);
+    }
+    return;
+  }
+  if (isCheckingForUpdates) {
+    return;
+  }
+
+  isCheckingForUpdates = true;
+  try {
+    const result = await autoUpdater.checkForUpdates();
+    if (manual && !result?.isUpdateAvailable && mainWindow && !mainWindow.isDestroyed()) {
+      await dialog.showMessageBox(mainWindow, {
+        type: 'info',
+        title: 'Keine Updates verfügbar',
+        message: 'Du verwendest bereits die aktuelle Version.',
+      });
+    }
+  } catch (error: unknown) {
+    console.error('Die Updateprüfung ist fehlgeschlagen.', error);
+    if (manual && mainWindow && !mainWindow.isDestroyed()) {
+      await dialog.showMessageBox(mainWindow, {
+        type: 'error',
+        title: 'Updateprüfung fehlgeschlagen',
+        message: 'Es konnte nicht nach Updates gesucht werden.',
+        detail: 'Bitte prüfe deine Internetverbindung und versuche es später erneut.',
+      });
+    }
+  } finally {
+    isCheckingForUpdates = false;
+  }
+};
+
+const offerUpdate = async (info: UpdateInfo): Promise<void> => {
+  const window = mainWindow;
+  if (!window || window.isDestroyed() || isOfferingUpdate) {
+    return;
+  }
+
+  isOfferingUpdate = true;
+  try {
+    const { response } = await dialog.showMessageBox(window, {
+      type: 'info',
+      title: 'Update verfügbar',
+      message: `Version ${info.version} ist verfügbar.`,
+      detail:
+        'Möchtest du das Update jetzt herunterladen und installieren? Das Programm wird nach dem Download neu gestartet.',
+      buttons: ['Jetzt installieren', 'Später'],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (response !== 0) {
+      return;
+    }
+    await autoUpdater.downloadUpdate();
+  } catch (error: unknown) {
+    console.error('Das Update konnte nicht heruntergeladen werden.', error);
+    if (!window.isDestroyed()) {
+      await dialog.showMessageBox(window, {
+        type: 'error',
+        title: 'Update fehlgeschlagen',
+        message: 'Das Update konnte nicht heruntergeladen werden.',
+        detail: 'Bitte versuche es später erneut.',
+      });
+    }
+  } finally {
+    isOfferingUpdate = false;
+  }
+};
+
+const registerAutoUpdates = (): void => {
+  if (developmentUrl || process.platform !== 'win32') {
+    return;
+  }
+
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('update-available', (info) => void offerUpdate(info));
+  autoUpdater.on('download-progress', ({ percent }) => {
+    mainWindow?.setProgressBar(percent / 100);
+  });
+  autoUpdater.on('update-downloaded', () => {
+    mainWindow?.setProgressBar(-1);
+    autoUpdater.quitAndInstall();
+  });
+  autoUpdater.on('error', (error) => {
+    console.error('Bei der Updatefunktion ist ein Fehler aufgetreten.', error);
+  });
+};
+
 const createApplicationMenu = (): void => {
   const template: Electron.MenuItemConstructorOptions[] = [
     {
@@ -133,7 +229,7 @@ const createApplicationMenu = (): void => {
       submenu: [
         {
           label: 'Nach Updates suchen...',
-          click: () => openExternalUrl(UPDATE_CHECK_URL),
+          click: () => void checkForUpdates(true),
         },
         {
           label: 'Über Turnierplaner',
@@ -387,6 +483,8 @@ app
     registerStorageHandlers();
     createApplicationMenu();
     await createWindow();
+    registerAutoUpdates();
+    void checkForUpdates();
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
