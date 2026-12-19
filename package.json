@@ -10,7 +10,7 @@
     "electron:compile": "tsc -p tsconfig.electron.json",
     "electron:dev": "concurrently -k \"ng serve --configuration development\" \"wait-on http://localhost:4200 && npm run electron:compile && cross-env ELECTRON_DEV_SERVER_URL=http://localhost:4200 electron .\"",
     "electron:build": "npm run build && npm run electron:compile",
-    "electron:dist": "npm run electron:build && electron-builder --win --publish never",
+    "electron:dist": "npm run build-single && npm run electron:compile && electron-builder --win --publish never",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "test:electron": "vitest run electron/*.spec.ts",

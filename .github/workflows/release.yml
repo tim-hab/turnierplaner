@@ -64,6 +64,11 @@ jobs:
       - name: Build Electron Windows application
         run: npm run electron:dist
 
+      - name: Add Single-File release asset
+        run: |
+          cp dist-single/index.html "release/Turnierplaner.${RELEASE_NAME}.sf.html"
+          cp LICENSE release/LICENSE
+
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
@@ -75,11 +80,14 @@ jobs:
             exit 1
           fi
 
-          mapfile -t files < <(find release -type f \( -name '*.exe' -o -name '*.msi' \) -print)
-          if (( ${#files[@]} == 0 )); then
+          mapfile -t installers < <(find release -maxdepth 1 -type f \( -name '*.exe' -o -name '*.msi' \) -print)
+          if (( ${#installers[@]} == 0 )); then
             echo "::error::The Electron build did not produce a Windows installer in release."
             exit 1
           fi
+
+          mapfile -t files < <(find release -maxdepth 1 -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.sf.html' \) -print)
+          files+=(release/LICENSE)
 
           release_args=(
             "${RELEASE_NAME}"

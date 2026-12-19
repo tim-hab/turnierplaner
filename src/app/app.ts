@@ -31,7 +31,6 @@ export class App {
           'Mehrere Turniere speichern und verwalten (es wird nur ein Turnier im Browser gespeichert).',
           'Native Datei- und Hilfemenüs mit Tastenkürzeln.',
           'Automatische Updateprüfung.',
-          'Fenstergröße und -position speichern.',
           'Warnung und Speicheroptionen bei ungespeicherten Änderungen beim Schließen.',
         ],
       );

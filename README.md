@@ -165,10 +165,11 @@ bei jedem Push eines Tags im Format `v<version>` ausgelöst. Die Tag-Version mus
 der SemVer-Version in `package.json` entsprechen. Tags mit einem
 Prerelease-Suffix wie `v1.2.3-beta.1` werden automatisch als GitHub-Prerelease
 markiert. Der Workflow verwendet Electron Builder für die Windows-NSIS-Ausgabe
-und hängt den Installer direkt als Asset an dieses Release an. Bei Prereleases
-wird die Projektverwaltung übersprungen; Issues und Pull Requests bleiben dort
-unverändert. Erst ein reguläres Release verschiebt erledigte Items nach
-`Released`.
+und hängt den Installer, die Single-File-Version
+(`Turnierplaner.v<version>.sf.html`) und die `LICENSE` als Assets an dieses
+Release an. Bei Prereleases wird die Projektverwaltung übersprungen;
+Issues und Pull Requests bleiben dort unverändert. Erst ein reguläres Release
+verschiebt erledigte Items nach `Released`.
 
 Für die Projektverwaltung muss im Repository die Variable `PROJECT_NUMBER` mit
 der Nummer des GitHub Projects V2 gesetzt werden. Für ein Projekt, dessen
