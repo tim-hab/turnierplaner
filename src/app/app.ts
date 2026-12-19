@@ -23,6 +23,19 @@ export class App {
   private readonly loaded = signal(false);
 
   constructor() {
+    if (document.documentElement.dataset['singleFile'] === 'true') {
+      this.dialogService.openMessageDialog(
+        'Die Single-File-Version unterstützt nicht alle Funktionen der EXE-Version.',
+        undefined,
+        [
+          'Mehrere Turniere speichern und verwalten (es wird nur ein Turnier im Browser gespeichert).',
+          'Native Datei- und Hilfemenüs mit Tastenkürzeln.',
+          'Automatische Updateprüfung.',
+          'Warnung und Speicheroptionen bei ungespeicherten Änderungen beim Schließen.',
+        ],
+      );
+    }
+
     window.electron?.onMenuAction?.((action) => this.handleMenuAction(action));
     window.electron?.onRequestClose?.(() => {
       void this.saveState().then((saved) => {

@@ -15,8 +15,10 @@ export class DialogService {
     this.dialog.open(ImportJsonDialog, { data: content });
   }
 
-  openMessageDialog(message: string, acceptText?: string) {
-    return this.dialog.open(MessageDialog, { data: { message, acceptText } });
+  openMessageDialog(message: string, acceptText?: string, details?: string[]) {
+    return this.dialog.open(MessageDialog, {
+      data: { message, acceptText, ...(details ? { details } : {}) },
+    });
   }
 
   openLoadTournamentDialog(tournaments: TournamentSummary[]) {

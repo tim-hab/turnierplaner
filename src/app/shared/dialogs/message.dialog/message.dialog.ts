@@ -14,7 +14,11 @@ import { MatAnchor } from '@angular/material/button';
   styleUrl: './message.dialog.css',
 })
 export class MessageDialog {
-  protected readonly data = inject<{ message: string; acceptText?: string }>(MAT_DIALOG_DATA);
+  protected readonly data = inject<{
+    message: string;
+    acceptText?: string;
+    details?: string[];
+  }>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<MessageDialog>);
 
   protected abort(): void {
