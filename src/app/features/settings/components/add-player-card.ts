@@ -5,6 +5,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
+import { DialogService } from '@core/services/dialog.service';
 import { PlayerService } from '@core/services/player.service';
 
 @Component({
@@ -28,6 +29,7 @@ export class AddPlayerCard {
   });
 
   playerService = inject(PlayerService);
+  private readonly dialogService = inject(DialogService);
 
   addPlayer(event: Event) {
     event.preventDefault();
@@ -45,9 +47,9 @@ export class AddPlayerCard {
     }
   }
 
-  addClub(event: PointerEvent) {
-    event.preventDefault();
-    const name = prompt('Neuen Verein eingeben: ');
-    if (name) this.playerService.addNewClub(name);
+  addClub() {
+    this.dialogService.openAddClubDialog().afterClosed().subscribe((name) => {
+      if (name) this.playerService.addNewClub(name);
+    });
   }
 }

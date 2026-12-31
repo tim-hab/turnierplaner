@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
+import { AddClubDialog } from '@shared/dialogs/add-club.dialog/add-club.dialog';
 import { ImportJsonDialog } from '@shared/dialogs/import-json.dialog/import-json.dialog';
 import { MessageDialog } from '@shared/dialogs/message.dialog/message.dialog';
 import { LoadTournamentDialog } from '@shared/dialogs/load-tournament.dialog/load-tournament.dialog';
@@ -13,6 +14,10 @@ export class DialogService {
 
   openImportDialog(content: string) {
     this.dialog.open(ImportJsonDialog, { data: content });
+  }
+
+  openAddClubDialog() {
+    return this.dialog.open<AddClubDialog, void, string | undefined>(AddClubDialog);
   }
 
   openMessageDialog(message: string, acceptText?: string, details?: string[]) {
