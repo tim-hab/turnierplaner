@@ -90,7 +90,14 @@ jobs:
             exit 1
           fi
 
+          mapfile -t update_files < <(find release -maxdepth 1 -type f \( -name '*.yml' -o -name '*.blockmap' \) -print)
+          if ! printf '%s\n' "${update_files[@]}" | grep -Eq '\.yml$'; then
+            echo "::error::The Electron build did not produce update metadata."
+            exit 1
+          fi
+
           mapfile -t files < <(find release -maxdepth 1 -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.sf.html' \) -print)
+          files+=("${update_files[@]}")
           files+=(release/LICENSE)
 
           release_args=(
