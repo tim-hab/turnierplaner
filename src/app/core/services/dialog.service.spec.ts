@@ -25,6 +25,14 @@ describe('DialogService', () => {
     expect(dialog.open).toHaveBeenCalledWith(expect.anything(), { data: 'json content' });
   });
 
+  it('opens the add-club dialog', () => {
+    const dialog = TestBed.inject(MatDialog);
+
+    service.openAddClubDialog();
+
+    expect(dialog.open).toHaveBeenCalledWith(expect.anything());
+  });
+
   it('opens the message dialog with message and optional accept text', () => {
     const dialog = TestBed.inject(MatDialog);
 
