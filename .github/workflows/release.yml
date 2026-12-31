@@ -4,11 +4,22 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_name:
+        description: Existing release tag to sync with the project (for example v1.0.0)
+        required: true
+        type: string
 
 permissions:
   contents: write
   issues: write
   repository-projects: write
+
+env:
+  PROJECT_OWNER: ${{ vars.PROJECT_OWNER || github.repository_owner }}
+  PROJECT_NUMBER: ${{ vars.PROJECT_NUMBER }}
+  RELEASE_NAME: ${{ inputs.release_name || github.ref_name }}
 
 jobs:
   quality:
@@ -20,9 +31,6 @@ jobs:
     defaults:
       run:
         shell: bash
-    env:
-      PROJECT_OWNER: ${{ vars.PROJECT_OWNER || github.repository_owner }}
-      PROJECT_NUMBER: ${{ vars.PROJECT_NUMBER }}
 
     steps:
       - name: Check out repository
@@ -35,6 +43,7 @@ jobs:
           cache: npm
 
       - name: Read package version
+        if: github.event_name == 'push'
         run: |
           set -euo pipefail
 
@@ -63,17 +72,21 @@ jobs:
           echo "RELEASE_NAME=${GITHUB_REF_NAME}" >> "${GITHUB_ENV}"
 
       - name: Install dependencies
+        if: github.event_name == 'push'
         run: npm ci
 
       - name: Build Electron Windows application
+        if: github.event_name == 'push'
         run: npm run electron:dist
 
       - name: Add Single-File release asset
+        if: github.event_name == 'push'
         run: |
           cp dist-single/index.html "release/Turnierplaner.${RELEASE_NAME}.sf.html"
           cp LICENSE release/LICENSE
 
       - name: Create GitHub release
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
         run: |
@@ -112,7 +125,11 @@ jobs:
             release_args+=(--prerelease)
           fi
 
-          gh release create "${release_args[@]}"
+          if gh release view "${RELEASE_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            echo "Release ${RELEASE_NAME} already exists; skipping creation."
+          else
+            gh release create "${release_args[@]}"
+          fi
 
       - name: Move done project items to released
         env:
@@ -126,6 +143,10 @@ jobs:
           fi
           if [[ -z "${GH_TOKEN}" ]]; then
             echo "::error::Set the PROJECT_TOKEN secret (or RELEASE_TOKEN) to a token with access to the GitHub Projects V2 project. The GITHUB_TOKEN cannot access user-owned projects."
+            exit 1
+          fi
+          if [[ ! "${RELEASE_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::The release name must be a semantic version tag such as v1.2.3."
             exit 1
           fi
           if [[ "${RELEASE_NAME}" == *-* ]]; then
@@ -196,10 +217,12 @@ jobs:
           done_option_id="$(jq -r '.options[] | select(.name == "Done") | .id' <<<"${status_field}")"
           released_option_id="$(jq -r '.options[] | select(.name == "Released") | .id' <<<"${status_field}")"
           if [[ -z "${done_option_id}" || -z "${released_option_id}" ]]; then
-            echo "::error::The project Status field must contain both Done and Released options."
+            options="$(jq -r '[.options[].name] | join(", ")' <<<"${status_field}")"
+            echo "::error::The project Status field must contain both Done and Released options. Found: ${options}."
             exit 1
           fi
           status_field_id="$(jq -r '.id' <<<"${status_field}")"
+          echo "Using Status options Done (${done_option_id}) and Released (${released_option_id})."
 
           items_query='
             query($projectId: ID!, $cursor: String) {
@@ -213,12 +236,10 @@ jobs:
                         ... on Issue { number repository { nameWithOwner } }
                         ... on PullRequest { number repository { nameWithOwner } }
                       }
-                      fieldValues(first: 100) {
-                        nodes {
-                          ... on ProjectV2ItemFieldSingleSelectValue {
-                            field { ... on ProjectV2SingleSelectField { name } }
-                            optionId
-                          }
+                      status: fieldValueByName(name: "Status") {
+                        ... on ProjectV2ItemFieldSingleSelectValue {
+                          name
+                          optionId
                         }
                       }
                     }
@@ -229,6 +250,38 @@ jobs:
             }'
 
           declare -A milestone_numbers=()
+          declare -A status_counts=()
+          project_items_seen=0
+          done_items_seen=0
+          done_option_id_mismatches=0
+          processed_items=0
+
+          ensure_milestone() {
+            local repository="$1"
+            if [[ -n "${milestone_numbers[${repository}]+x}" ]]; then
+              return
+            fi
+
+            local milestones_json
+            milestones_json="$(gh api --paginate --slurp \
+              "repos/${repository}/milestones?state=all&per_page=100")"
+            local milestone_number
+            milestone_number="$(jq -r --arg release_name "${RELEASE_NAME}" \
+              '.[].[] | select(.title == $release_name) | .number' <<<"${milestones_json}" | head -n 1)"
+            if [[ -n "${milestone_number}" ]]; then
+              echo "Using existing milestone ${RELEASE_NAME} in ${repository}."
+            else
+              milestone_number="$(gh api "repos/${repository}/milestones" \
+                --method POST \
+                -f title="${RELEASE_NAME}" \
+                -f description="Items included in release ${RELEASE_NAME}." \
+                --jq '.number')"
+              echo "Created milestone ${RELEASE_NAME} in ${repository}."
+            fi
+            milestone_numbers["${repository}"]="${milestone_number}"
+          }
+
+          ensure_milestone "${GITHUB_REPOSITORY}"
           cursor=""
           while :; do
             if [[ -n "${cursor}" ]]; then
@@ -237,26 +290,26 @@ jobs:
               items_json="$(gh api graphql -f query="${items_query}" -f projectId="${project_id}" -F cursor=null)"
             fi
 
-            while IFS=$'\t' read -r item_id content_type issue_number repository status_option_id; do
-              [[ -n "${item_id}" && "${status_option_id}" == "${done_option_id}" ]] || continue
-              [[ -n "${issue_number}" && -n "${repository}" ]] || continue
+            while IFS=$'\t' read -r item_id content_type issue_number repository status_name status_option_id; do
+              [[ -n "${item_id}" && -n "${issue_number}" && -n "${repository}" ]] || continue
 
-              if [[ -z "${milestone_numbers[${repository}]+x}" ]]; then
-                milestones_json="$(gh api --paginate --slurp \
-                  "repos/${repository}/milestones?state=all&per_page=100")"
-                milestone_number="$(jq -r --arg release_name "${RELEASE_NAME}" \
-                  '.[].[] | select(.title == $release_name) | .number' <<<"${milestones_json}" | head -n 1)"
-                if [[ -z "${milestone_number}" ]]; then
-                  milestone_number="$(gh api "repos/${repository}/milestones" \
-                    --method POST \
-                    -f title="${RELEASE_NAME}" \
-                    -f description="Items included in release ${RELEASE_NAME}." \
-                    --jq '.number')"
-                fi
-                milestone_numbers["${repository}"]="${milestone_number}"
+              project_items_seen=$((project_items_seen + 1))
+              status_name="${status_name:-<empty>}"
+              status_counts["${status_name}"]=$(( ${status_counts["${status_name}"]:-0} + 1 ))
+              if [[ "${status_name}" != "Done" ]]; then
+                continue
               fi
+              done_items_seen=$((done_items_seen + 1))
+              if [[ "${status_option_id}" != "${done_option_id}" ]]; then
+                done_option_id_mismatches=$((done_option_id_mismatches + 1))
+              fi
+
+              ensure_milestone "${repository}"
               milestone_number="${milestone_numbers[${repository}]}"
 
+              gh api "repos/${repository}/issues/${issue_number}" \
+                --method PATCH \
+                -F milestone="${milestone_number}" >/dev/null
               gh api graphql \
                 -f query='mutation($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
                   updateProjectV2ItemFieldValue(input: {
@@ -270,22 +323,39 @@ jobs:
                 -f itemId="${item_id}" \
                 -f fieldId="${status_field_id}" \
                 -f optionId="${released_option_id}" >/dev/null
-
-              gh api "repos/${repository}/issues/${issue_number}" \
-                --method PATCH \
-                -F milestone="${milestone_number}" >/dev/null
+              processed_items=$((processed_items + 1))
               echo "Released ${content_type} #${issue_number}."
             done < <(jq -r '
               .data.node.items.nodes[] |
+              select(.content.__typename == "Issue" or .content.__typename == "PullRequest") |
+              select(.content.number != null and .content.repository.nameWithOwner != null) |
               [
                 .id,
-                (.content.__typename // ""),
-                (.content.number // ""),
-                (.content.repository.nameWithOwner // ""),
-                ((.fieldValues.nodes[]? | select(.field.name == "Status") | .optionId) // "")
+                .content.__typename,
+                (.content.number | tostring),
+                .content.repository.nameWithOwner,
+                (.status.name // ""),
+                (.status.optionId // "")
               ] | @tsv' <<<"${items_json}")
 
             has_next_page="$(jq -r '.data.node.items.pageInfo.hasNextPage' <<<"${items_json}")"
             [[ "${has_next_page}" == "true" ]] || break
             cursor="$(jq -r '.data.node.items.pageInfo.endCursor' <<<"${items_json}")"
           done
+
+          for repository in "${!milestone_numbers[@]}"; do
+            gh api "repos/${repository}/milestones/${milestone_numbers[${repository}]}" \
+              --method PATCH \
+              -f state=closed >/dev/null
+            echo "Closed milestone ${RELEASE_NAME} in ${repository}."
+          done
+
+          if (( processed_items == 0 )); then
+            status_summary=""
+            for status_name in "${!status_counts[@]}"; do
+              status_summary+="${status_name}=${status_counts[${status_name}]}, "
+            done
+            echo "::warning::No eligible project issues or pull requests with Status Done were found. Checked ${project_items_seen} items; matching Done status values: ${done_items_seen}; observed values: ${status_summary:-<none>}. The release milestone in ${GITHUB_REPOSITORY} was still created or verified and closed."
+          else
+            echo "Checked ${project_items_seen} project item(s), found ${done_items_seen} with Status Done, and updated ${processed_items} for ${RELEASE_NAME}. Done option ID mismatches: ${done_option_id_mismatches}."
+          fi

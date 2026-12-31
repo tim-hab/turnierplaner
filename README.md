@@ -184,8 +184,11 @@ Für die Projektverwaltung muss im Repository die Variable `PROJECT_NUMBER` mit
 der Nummer des GitHub Projects V2 gesetzt werden. Für ein Projekt, dessen
 Besitzer nicht dem Repository-Besitzer entspricht, kann zusätzlich
 `PROJECT_OWNER` gesetzt werden. Der Workflow erstellt für den Release-Namen
-einen Milestone und verschiebt alle Issues und Pull Requests des Projekts, die
-den Status `Done` haben, nach `Released` und weist ihnen diesen Milestone zu.
+einen Milestone, ordnet ihm Issues und Pull Requests des Projekts mit Status
+`Done` zu, setzt sie auf `Released` und schließt anschließend den Milestone.
+Für Items aus weiteren Repositories wird dort ebenfalls ein Milestone erstellt.
+Wenn ein Release bereits erstellt wurde, kann die Projektsynchronisierung über
+`workflow_dispatch` mit dem vorhandenen Release-Tag erneut ausgeführt werden.
 
 Für die Projektverwaltung muss zusätzlich das Repository-Secret
 `PROJECT_TOKEN` (alternativ `RELEASE_TOKEN`) gesetzt werden. Es muss Zugriff auf
